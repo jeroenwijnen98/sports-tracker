@@ -1,7 +1,7 @@
 # Sports Tracker
 
-A personal running dashboard: it pulls runs from a Polar watch, keeps them
-locally, and tracks how many kilometres each pair of shoes has done. Only
+A personal running dashboard: it reads runs recorded by a Polar watch from Stronger,
+keeps them locally, and tracks how many kilometres each pair of shoes has done. Only
 running counts here — no other sport is stored or shown.
 
 ## Language
@@ -9,7 +9,7 @@ running counts here — no other sport is stored or shown.
 ### Runs
 
 **Exercise**:
-One recorded running session, as it comes out of Polar. The unit everything
+One recorded running session, which Stronger calls a recording. The unit everything
 else hangs off: it carries the distance, duration, heart rate and the shoe it
 was run in.
 _Avoid_: activity, workout, session, run (as the name of the record)
@@ -44,7 +44,7 @@ _Avoid_: duplicate, double, ghost run
 
 **Detail data**:
 The per-run trace: its laps, its second-by-second samples and its route. It is
-fetched once and kept, because Polar only hands it over once.
+fetched from Stronger once and kept.
 _Avoid_: raw data, track data, telemetry
 
 **Lap**:
@@ -95,8 +95,8 @@ _Avoid_: primary shoe, active shoe, current shoe
 ### Getting data in
 
 **Sync**:
-Pulling exercises from Polar and adding the new ones. Everything already here
-is kept: this dashboard is the permanent record, not Polar.
+Reading the recordings Stronger holds and adding the new ones as exercises.
+Everything already here is kept. Only Stronger asks Polar.
 _Avoid_: import, refresh, fetch, pull
 
 ## A note on language

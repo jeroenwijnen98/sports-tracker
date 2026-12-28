@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Response } from 'express';
 import express from 'express';
-import { tokenCheck, polarAuth } from '../middleware/tokenCheck.ts';
-import { withToken } from '../services/polarApi.ts';
-import { syncFromPolar } from '../services/polarSync.ts';
+import { pairedCheck } from '../middleware/pairedCheck.ts';
+import { isPaired, strongerRequest } from '../services/strongerApi.ts';
+import { syncFromStronger } from '../services/strongerSync.ts';
 import * as archive from '../services/exerciseArchive.ts';
 import { readExerciseXml } from '../services/exerciseXml.ts';
 import { importExercise, diskImportStore } from '../services/importExercise.ts';
@@ -12,23 +12,27 @@ import type { ExportSession } from '../services/importConverters.ts';
 
 const router = Router();
 
-router.use(tokenCheck);
+// Asked by the page before anything else, so it answers unpaired too
+router.get('/status', (_req, res) => {
+  res.json({ paired: isPaired() });
+});
 
-router.get('/exercises', async (req, res) => {
+router.use(pairedCheck);
+
+router.get('/exercises', async (_req, res) => {
   try {
-    const { accessToken, polarUserId } = polarAuth(req);
-    await syncFromPolar({ request: withToken(accessToken), userId: polarUserId });
+    await syncFromStronger(strongerRequest);
 
-    // Return all stored exercises (combines both sources)
+    // Return all stored exercises, not only the ones just added
     res.json(await archive.list());
   } catch (err) {
     console.error('Exercises fetch error:', (err as Error).message);
-    // An unreadable cache is this server's fault, not Polar's
+    // An unreadable cache is this server's fault, not Stronger's
     if (err instanceof archive.CorruptCacheError) {
       res.status(500).json({ error: 'Opgeslagen activiteiten onleesbaar' });
       return;
     }
-    res.status(502).json({ error: 'Failed to fetch exercises from Polar' });
+    res.status(502).json({ error: 'Failed to read recordings from Stronger' });
   }
 });
 
@@ -46,7 +50,7 @@ router.delete('/exercises/:id', async (req, res) => {
 
 router.get('/exercises/:id/:type', async (req, res, next) => {
   const { id, type } = req.params;
-  const answer = await readExerciseXml(withToken(polarAuth(req).accessToken), type, id);
+  const answer = await readExerciseXml(strongerRequest, type, id);
   if (answer.status === 'not-xml') return next();
   if (answer.status === 'found') return res.type('application/xml').send(answer.xml);
   res.status(404).json({ error: `${type.toUpperCase()} data niet beschikbaar.` });

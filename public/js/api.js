@@ -13,7 +13,8 @@
  */
 
 /**
- * Fetch a backend route as JSON. A 401 reloads the page to show the login.
+ * Fetch a backend route as JSON. A 401 reloads the page, which then says the
+ * app is not paired.
  * With `duplicate: true`, a 409 resolves to the exercise the server already
  * has, flagged `_duplicate`, instead of throwing.
  *
@@ -29,7 +30,7 @@ async function request(path, { duplicate = false, headers, ...options } = {}) {
 
   if (res.status === 401) {
     window.location.reload();
-    throw new Error('Not authenticated');
+    throw new Error('Not paired');
   }
 
   if (duplicate && res.status === 409) {
@@ -45,14 +46,9 @@ async function request(path, { duplicate = false, headers, ...options } = {}) {
   return res.json();
 }
 
-/** @returns {Promise<{ authenticated: boolean }>} */
-export function getAuthStatus() {
-  return request('/auth/status');
-}
-
-/** @returns {Promise<{ ok: boolean }>} */
-export function logout() {
-  return request('/auth/logout', { method: 'POST' });
+/** @returns {Promise<{ paired: boolean }>} */
+export function getStatus() {
+  return request('/api/status');
 }
 
 /** @returns {Promise<Exercise[]>} */
@@ -72,7 +68,7 @@ export async function deleteExercise(id) {
 
   if (res.status === 401) {
     window.location.reload();
-    throw new Error('Not authenticated');
+    throw new Error('Not paired');
   }
 
   if (!res.ok && res.status !== 404) {

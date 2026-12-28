@@ -1,9 +1,8 @@
 /**
- * The exercise archive: everything the server keeps in `src/data`, the
- * permanent record once a transaction is committed. Sync, import and the
- * routes reach the exercise cache, the XML cache and the heart rate sensor map
- * only through here, so the deleted rule and the heart rate sensor join each
- * live in one place.
+ * The exercise archive: everything the server keeps in `src/data`, the record
+ * this app reads. Sync, import and the routes reach the exercise cache, the XML
+ * cache and the heart rate sensor map only through here, so the deleted rule
+ * and the heart rate sensor join each live in one place.
  */
 
 import type { Exercise, HeartRateSensor } from '../../types/domain.ts';
@@ -18,16 +17,15 @@ export { isXmlType } from './xmlCache.ts';
 export type { XmlType } from './xmlCache.ts';
 
 /**
- * Where an exercise comes from. The two Polar sources are subject to the
- * deleted rule; a file import is not, so importing a deleted run on purpose
- * brings it back.
+ * Where an exercise comes from. Stronger is subject to the deleted rule; a
+ * file import is not, so importing a deleted run on purpose brings it back.
  */
-export type ArchiveSource = 'transaction' | 'training-api' | 'import';
+export type ArchiveSource = 'stronger' | 'import';
 
 /**
- * Add exercises not stored yet. For a Polar source, an exercise the user
- * deleted is skipped, or the Training Data API would hand a recent one
- * straight back. Returns the count added.
+ * Add exercises not stored yet. From Stronger, an exercise the user deleted is
+ * skipped, or the next sync would bring it straight back. Returns the count
+ * added.
  */
 export async function addExercises(exercises: Exercise[], { source }: { source: ArchiveSource }): Promise<number> {
   return appendToCache(exercises, { skipDeleted: source !== 'import' });
@@ -45,7 +43,7 @@ export async function find(id: string): Promise<Exercise | undefined> {
 }
 
 /**
- * Remove an exercise and record it as deleted, so no Polar source brings it
+ * Remove an exercise and record it as deleted, so no sync brings it
  * back. Its TCX/GPX and heart rate sensor stay on disk. Returns false when
  * the id was not stored.
  */
@@ -80,8 +78,8 @@ export async function writeXml(type: XmlType, id: string, xml: string): Promise<
 }
 
 /**
- * Read both exercise files, so a caller about to do something it cannot undo
- * (open a transaction) fails first when one is unreadable.
+ * Read both exercise files, so a sync fails before it fetches anything when
+ * one is unreadable.
  */
 export async function verify(): Promise<void> {
   await readCache();

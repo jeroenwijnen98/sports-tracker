@@ -23,9 +23,12 @@ export type RunningSport =
  * RunningSport for everything the frontend stores.
  */
 export interface Exercise {
-  /** Polar's exercise id, or `import-…` for an imported exercise. */
+  /** Polar's exercise id (a number at run time), or `import-…` for an imported exercise. */
   id: string;
-  /** Local start time, ISO 8601 without offset (e.g. `2026-09-03T07:12:00`). */
+  /**
+   * ISO 8601: an instant from Stronger (`2026-09-03T05:12:00.000Z`), local time
+   * without offset on one synced from Polar before it.
+   */
   'start-time': string;
   'start-time-utc-offset'?: number;
   'upload-time'?: string;
@@ -48,7 +51,7 @@ export interface Exercise {
   'polar-user'?: string;
   'transaction-id'?: number;
   'resource-uri'?: string;
-  /** How an imported exercise came in; absent for exercises synced from Polar. */
+  /** How an imported exercise came in; absent for synced exercises. */
   source?: 'tcx-import' | 'json-import';
 
   /** Inferred on the server from the TCX and carried along by the exercises endpoints. */

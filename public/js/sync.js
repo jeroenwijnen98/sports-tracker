@@ -6,8 +6,8 @@ import { ingestAndSave } from './intake.js';
 /** @typedef {import('./intake.js').IntakeCounts} IntakeCounts */
 
 /**
- * Sync exercises from Polar into IndexedDB. `/api/exercises` returns the whole
- * server-side exercise cache, which goes through intake as it is.
+ * Sync exercises from Stronger into IndexedDB. `/api/exercises` returns the
+ * whole server-side exercise cache, which goes through intake as it is.
  *
  * @returns {Promise<{ counts: IntakeCounts, newIds: string[] }>}
  */

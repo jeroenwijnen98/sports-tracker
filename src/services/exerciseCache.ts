@@ -81,8 +81,8 @@ export async function revertAppend(id: string): Promise<void> {
 
 /**
  * Remove an exercise from the cache and remember its id as deleted, so a sync
- * does not bring it back from the Training Data API. Its TCX/GPX and heart
- * rate sensor entry are kept: they cannot be fetched again.
+ * does not bring it back from Stronger. Its TCX/GPX and heart rate sensor entry
+ * are kept, so an import of it on purpose finds them.
  * Returns false when the id was not cached.
  *
  * Both files are read before either is written, so an unreadable one leaves

@@ -12,13 +12,9 @@ const port = process.env.PORT || 3000;
 
 export const config = {
   port,
-  polar: {
-    // Empty when .env is missing; the OAuth flow then fails at Polar.
-    clientId: process.env.POLAR_CLIENT_ID ?? '',
-    clientSecret: process.env.POLAR_CLIENT_SECRET ?? '',
-    authUrl: 'https://flow.polar.com/oauth2/authorization',
-    tokenUrl: 'https://polarremote.com/v2/oauth2/token',
-    apiBase: 'https://www.polaraccesslink.com/v3',
-    redirectUri: `http://localhost:${port}/auth/callback`,
+  // Empty when .env does not name them; the app then says it is not paired.
+  stronger: {
+    host: process.env.STRONGER_HOST ?? '',
+    secret: process.env.STRONGER_SECRET ?? '',
   },
 };

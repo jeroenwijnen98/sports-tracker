@@ -43,14 +43,12 @@ async function storedIds() {
   return (await archive.list()).map((e) => e.id);
 }
 
-for (const source of /** @type {const} */ (['transaction', 'training-api'])) {
-  test(`a deleted exercise is skipped for the ${source}`, async () => {
-    await writeFile(join(dir, 'deletedExercises.json'), JSON.stringify(['1']));
+test('a deleted exercise is skipped for Stronger', async () => {
+  await writeFile(join(dir, 'deletedExercises.json'), JSON.stringify(['1']));
 
-    assert.equal(await archive.addExercises([exercise('1'), exercise('2')], { source }), 1);
-    assert.deepEqual(await storedIds(), ['2']);
-  });
-}
+  assert.equal(await archive.addExercises([exercise('1'), exercise('2')], { source: 'stronger' }), 1);
+  assert.deepEqual(await storedIds(), ['2']);
+});
 
 test('a deleted exercise is still added for an import', async () => {
   await writeFile(join(dir, 'deletedExercises.json'), JSON.stringify(['1']));
@@ -62,7 +60,7 @@ test('a deleted exercise is still added for an import', async () => {
 test('an exercise already stored is not added again', async () => {
   await archive.addExercises([exercise('1')], { source: 'import' });
 
-  assert.equal(await archive.addExercises([exercise('1'), exercise('2')], { source: 'training-api' }), 1);
+  assert.equal(await archive.addExercises([exercise('1'), exercise('2')], { source: 'stronger' }), 1);
   assert.deepEqual(await storedIds(), ['1', '2']);
 });
 
@@ -72,7 +70,7 @@ test('a removed exercise is recorded as deleted, a reverted one is not', async (
   await archive.revert('2');
   assert.deepEqual(await storedIds(), []);
 
-  await archive.addExercises([exercise('1'), exercise('2')], { source: 'transaction' });
+  await archive.addExercises([exercise('1'), exercise('2')], { source: 'stronger' });
   assert.deepEqual(await storedIds(), ['2']);
 });
 

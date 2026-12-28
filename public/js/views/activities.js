@@ -19,7 +19,7 @@ export async function renderActivities() {
       <div class="empty-state">
         <div class="empty-state-icon">🏃</div>
         <h3>Nog geen activiteiten</h3>
-        <p>Druk op de sync knop om je hardloopdata van Polar op te halen.</p>
+        <p>Druk op de sync knop om je hardloopdata uit Stronger op te halen.</p>
       </div>
     `;
     return;

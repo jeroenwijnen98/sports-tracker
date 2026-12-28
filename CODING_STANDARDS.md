@@ -31,9 +31,9 @@ differ, those win.
 
 - Polar fields are hyphenated (`start-time`, `detailed-sport-info`): bracket
   notation, never an IndexedDB key path or index.
-- TCX/GPX must be fetched during the Polar transaction, before commit, from
-  `{exerciseUrl}/tcx`. Never reorder that flow.
-- The idle shutdown counts `/api/session` SSE connections, and `/auth/*` sets a
-  hold. Keep both when touching server startup or routes.
+- Never ask Polar for anything: it hands a recording over once, and Stronger is
+  the one that takes it (Stronger's ADR 0006).
+- The idle shutdown counts `/api/session` SSE connections. Keep that when
+  touching server startup or routes.
 - The .app launcher and `run.sh` name the server and sync entry files. Renaming
   either file means updating them in the same commit.

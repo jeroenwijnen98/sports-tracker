@@ -1,5 +1,5 @@
 /* Auth screen */
-.auth-screen {
+.unpaired-screen {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -10,13 +10,13 @@
   gap: 24px;
 }
 
-.auth-screen h1 {
+.unpaired-screen h1 {
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
-.auth-screen p {
+.unpaired-screen p {
   color: var(--text-secondary);
   max-width: 360px;
 }

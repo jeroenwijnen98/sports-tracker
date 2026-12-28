@@ -1,6 +1,6 @@
 // @ts-check
 
-import { getAuthStatus, logout, importExerciseTcx, importExerciseJson } from './api.js';
+import { getStatus, importExerciseTcx, importExerciseJson } from './api.js';
 import { syncExercises } from './sync.js';
 import { ingestAndSave } from './intake.js';
 import { importFiles, importToast } from './import.js';
@@ -13,41 +13,20 @@ import { showToast } from './components/toast.js';
 import { keepSessionAlive } from './session.js';
 import { createBusyGuard } from './utils/busyGuard.js';
 
-const authScreen = /** @type {HTMLElement} */ (document.getElementById('auth-screen'));
+const unpairedScreen = /** @type {HTMLElement} */ (document.getElementById('unpaired-screen'));
 const appScreen = /** @type {HTMLElement} */ (document.getElementById('app-screen'));
 const syncBtn = /** @type {HTMLElement} */ (document.getElementById('sync-btn'));
 const importBtn = /** @type {HTMLElement} */ (document.getElementById('import-btn'));
 const importFileInput = /** @type {HTMLInputElement} */ (document.getElementById('import-file-input'));
-const logoutBtn = /** @type {HTMLElement} */ (document.getElementById('logout-btn'));
 /** @type {NodeListOf<HTMLElement>} */
 const tabBtns = document.querySelectorAll('.tab-btn');
 
-// Check for auth redirect
-const params = new URLSearchParams(window.location.search);
-if (params.has('auth')) {
-  history.replaceState(null, '', '/');
-  if (params.get('auth') === 'error') {
-    showToast('Authenticatie mislukt. Probeer opnieuw.', 'error');
-  }
-}
-
 // Init
 async function init() {
-  const { authenticated } = await getAuthStatus();
-
-  if (authenticated) {
-    authScreen.style.display = 'none';
-    appScreen.classList.add('active');
-    await renderActivities();
-
-    // Auto-sync if just authenticated
-    if (params.get('auth') === 'success') {
-      await doSync();
-    }
-  } else {
-    authScreen.style.display = '';
-    appScreen.classList.remove('active');
-  }
+  const { paired } = await getStatus();
+  unpairedScreen.style.display = paired ? 'none' : '';
+  appScreen.classList.toggle('active', paired);
+  if (paired) await renderActivities();
 }
 
 /**
@@ -142,12 +121,6 @@ async function importAll(files) {
     importBtn.classList.remove('syncing');
   }
 }
-
-// Logout
-logoutBtn.addEventListener('click', async () => {
-  await logout();
-  window.location.reload();
-});
 
 // Tabs
 /** @type {string | undefined} */

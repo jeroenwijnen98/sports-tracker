@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** @typedef {import('../src/services/transactionConsumer.ts').PolarRequest} PolarRequest */
+/** @typedef {import('../src/services/strongerApi.ts').StrongerRequest} StrongerRequest */
 
 /** @type {string} */
 let dir;
@@ -28,16 +28,16 @@ beforeEach(async () => {
 });
 
 /**
- * A fake Training Data API serving `xml` for every path, or throwing like
- * `polarRequest` on a non-2xx status when `xml` is null.
+ * A fake Stronger serving `xml` for every path, or throwing like
+ * `strongerRequest` on a non-2xx status when `xml` is null.
  * @param {string | null} xml
- * @param {{ url: string, accept?: string }[]} log
- * @returns {PolarRequest}
+ * @param {string[]} log
+ * @returns {StrongerRequest}
  */
-function fakeTrainingApi(xml, log) {
-  return async (url, { accept } = {}) => {
-    log.push({ url, accept });
-    if (xml === null) throw new Error('Polar API error: 404');
+function fakeStronger(xml, log) {
+  return async (path) => {
+    log.push(path);
+    if (xml === null) throw new Error('Stronger answered 404');
     return new Response(xml);
   };
 }
@@ -45,24 +45,24 @@ function fakeTrainingApi(xml, log) {
 test('cached XML is served without calling the fetcher', async () => {
   await mkdir(join(dir, 'gpx'), { recursive: true });
   await writeFile(join(dir, 'gpx', '1.xml'), '<gpx cached/>');
-  /** @type {{ url: string, accept?: string }[]} */
+  /** @type {string[]} */
   const log = [];
 
-  const answer = await exerciseXml.readExerciseXml(fakeTrainingApi('<gpx fresh/>', log), 'gpx', '1');
+  const answer = await exerciseXml.readExerciseXml(fakeStronger('<gpx fresh/>', log), 'gpx', '1');
 
   assert.deepEqual(answer, { status: 'found', xml: '<gpx cached/>' });
   assert.deepEqual(log, []);
 });
 
-test('on a cache miss the Training Data API answer is served and cached', async () => {
-  /** @type {{ url: string, accept?: string }[]} */
+test('on a cache miss the answer of Stronger is served and cached', async () => {
+  /** @type {string[]} */
   const log = [];
-  const request = fakeTrainingApi('<gpx fresh/>', log);
+  const request = fakeStronger('<gpx fresh/>', log);
 
   const answer = await exerciseXml.readExerciseXml(request, 'gpx', '2');
 
   assert.deepEqual(answer, { status: 'found', xml: '<gpx fresh/>' });
-  assert.deepEqual(log, [{ url: '/exercises/2/gpx', accept: 'application/gpx+xml' }]);
+  assert.deepEqual(log, ['/api/recordings/2/gpx']);
   assert.equal(await readFile(join(dir, 'gpx', '2.xml'), 'utf-8'), '<gpx fresh/>');
 
   // A later request is served from the cache
@@ -71,22 +71,22 @@ test('on a cache miss the Training Data API answer is served and cached', async 
   assert.equal(log.length, 1);
 });
 
-test('TCX from the Training Data API is asked for as TCX', async () => {
-  /** @type {{ url: string, accept?: string }[]} */
+test('TCX from Stronger is asked for as TCX', async () => {
+  /** @type {string[]} */
   const log = [];
 
-  const answer = await exerciseXml.readExerciseXml(fakeTrainingApi('<tcx/>', log), 'tcx', '3');
+  const answer = await exerciseXml.readExerciseXml(fakeStronger('<tcx/>', log), 'tcx', '3');
 
   assert.deepEqual(answer, { status: 'found', xml: '<tcx/>' });
-  assert.deepEqual(log, [{ url: '/exercises/3/tcx', accept: 'application/vnd.garmin.tcx+xml' }]);
+  assert.deepEqual(log, ['/api/recordings/3/tcx']);
   assert.equal(await readFile(join(dir, 'tcx', '3.xml'), 'utf-8'), '<tcx/>');
 });
 
-test('when the Training Data API fails the XML is unavailable and nothing is cached', async () => {
-  /** @type {{ url: string, accept?: string }[]} */
+test('when Stronger fails the XML is unavailable and nothing is cached', async () => {
+  /** @type {string[]} */
   const log = [];
 
-  const answer = await exerciseXml.readExerciseXml(fakeTrainingApi(null, log), 'tcx', '4');
+  const answer = await exerciseXml.readExerciseXml(fakeStronger(null, log), 'tcx', '4');
 
   assert.deepEqual(answer, { status: 'unavailable' });
   assert.equal(log.length, 1);
@@ -94,11 +94,11 @@ test('when the Training Data API fails the XML is unavailable and nothing is cac
 });
 
 test('a type other than tcx or gpx is not XML and calls nothing', async () => {
-  /** @type {{ url: string, accept?: string }[]} */
+  /** @type {string[]} */
   const log = [];
 
   for (const type of ['fit', 'TCX', 'toString']) {
-    const answer = await exerciseXml.readExerciseXml(fakeTrainingApi('<x/>', log), type, '5');
+    const answer = await exerciseXml.readExerciseXml(fakeStronger('<x/>', log), type, '5');
     assert.deepEqual(answer, { status: 'not-xml' });
   }
   assert.deepEqual(log, []);

@@ -1,40 +1,30 @@
 /**
- * Standalone sync script — pulls exercises from Polar into the server-side
+ * Standalone sync script: pulls recordings from Stronger into the server-side
  * JSON cache, the same way /api/exercises does.
  * Runs without the Express server, used by sleepwatcher.
  */
 
 import 'dotenv/config';
-import { getToken } from '../src/services/tokenStore.ts';
-import { syncFromPolar } from '../src/services/polarSync.ts';
-import { withToken } from '../src/services/polarApi.ts';
+import { syncFromStronger } from '../src/services/strongerSync.ts';
+import { isPaired, strongerRequest } from '../src/services/strongerApi.ts';
 import { list } from '../src/services/exerciseArchive.ts';
 
 async function main(): Promise<void> {
-  const token = await getToken();
-  if (!token?.access_token) {
-    console.log('[sync] No token found — skipping');
+  if (!isPaired()) {
+    console.log('[sync] No STRONGER_HOST and STRONGER_SECRET in .env, skipping');
     return;
   }
 
-  console.log('[sync] Fetching exercises from Polar...');
-  const { fromTransaction, fromTrainingApi, added, failed } = await syncFromPolar({
-    request: withToken(token.access_token),
-    userId: token.x_user_id,
-  });
+  console.log('[sync] Reading recordings from Stronger...');
+  const { listed, added, failed } = await syncFromStronger(strongerRequest);
 
   const cached = await list();
-  console.log(
-    `[sync] ${fromTransaction} from transaction, ${fromTrainingApi} from Training Data API; ` +
-    `added ${added} new exercises to cache (${cached.length} total)`
-  );
+  console.log(`[sync] ${listed} in Stronger; added ${added} new exercises to cache (${cached.length} total)`);
 
-  // run.sh appends this to logs/sync.log. A full transaction URL means the
-  // transaction was left open and the next sync retries it; an
-  // /exercises/{id}/tcx or /gpx path is detail data the top-up could not fetch
+  // run.sh appends this to logs/sync.log; the next sync tries these again
   if (failed.length > 0) {
     console.log(`[sync] ${failed.length} fetches failed:`);
-    for (const url of failed) console.log(`[sync]   failed: ${url}`);
+    for (const path of failed) console.log(`[sync]   failed: ${path}`);
   }
 }
 

@@ -22,8 +22,8 @@ use erasable syntax only.
 2. Before committing, `npm test` (typecheck, lint and the whole `node --test` suite, under a
    minute) must pass.
 3. Smoke boot: `PORT=3999 node server.ts > /tmp/boot.log 2>&1 &`, then
-   `curl -s -o /dev/null -w '%{http_code}\n'` against `/`, `/auth/status` and
-   `/api/exercises`. Expect 200, 200, and 401 (no token). Kill the server afterwards.
+   `curl -s -o /dev/null -w '%{http_code}\n'` against `/`, `/api/status` and
+   `/api/exercises`. Expect 200, 200, and 401 (not paired). Kill the server afterwards.
 
 ## Review
 
@@ -32,5 +32,5 @@ use erasable syntax only.
 ## Host only
 
 Some acceptance criteria can only be checked on the host (launching the .app, autoquit timing,
-a real sync, the OAuth round trip). Do not claim them. Once the rest is done, comment on the
+a real sync). Do not claim them. Once the rest is done, comment on the
 issue listing which criteria you verified and which are left for a human on the host.
