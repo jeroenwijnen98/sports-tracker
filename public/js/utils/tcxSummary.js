@@ -31,22 +31,33 @@ export function readTcxSummary(xml) {
   const root = parseXml(xml);
   const activity = descendants(root, 'Activity')[0] ?? null;
   const laps = descendants(root, 'Lap');
-  // The readable numbers of every lap's `name` element (or its `inner` child)
-  /** @type {(name: string, inner?: string) => number[]} */
-  const values = (name, inner) => laps
-    .map((lap) => number(text(inner ? child(child(lap, name), inner) : child(lap, name))))
-    .filter((n) => n !== null);
-  const averages = values('AverageHeartRateBpm', 'Value');
-  const maximums = values('MaximumHeartRateBpm', 'Value');
+
+  /**
+   * The readable numbers of every lap's `name` element, or of its `inner`
+   * child when given.
+   *
+   * @param {string} name
+   * @param {string} [inner]
+   * @returns {number[]}
+   */
+  function lapValues(name, inner) {
+    return laps
+      .map((lap) => {
+        const element = child(lap, name);
+        return number(text(inner ? child(element, inner) : element));
+      })
+      .filter((n) => n !== null);
+  }
+  const maximums = lapValues('MaximumHeartRateBpm', 'Value');
 
   return {
     start: text(child(activity, 'Id')) || null,
     sport: activity?.attrs.Sport || null,
-    duration: sum(values('TotalTimeSeconds')),
-    distance: sum(values('DistanceMeters')),
-    calories: sum(values('Calories')),
+    duration: sum(lapValues('TotalTimeSeconds')),
+    distance: sum(lapValues('DistanceMeters')),
+    calories: sum(lapValues('Calories')),
     heartRate: {
-      average: averages.length ? averages.reduce((a, b) => a + b, 0) / averages.length : null,
+      average: mean(lapValues('AverageHeartRateBpm', 'Value')),
       maximum: maximums.length ? Math.max(...maximums) : null,
     },
     device: text(child(child(activity, 'Creator'), 'Name')) || null,
@@ -59,4 +70,12 @@ export function readTcxSummary(xml) {
  */
 function sum(ns) {
   return ns.length ? ns.reduce((a, b) => a + b, 0) : null;
+}
+
+/**
+ * @param {number[]} ns
+ * @returns {number | null} Null for no numbers.
+ */
+function mean(ns) {
+  return ns.length ? ns.reduce((a, b) => a + b, 0) / ns.length : null;
 }
