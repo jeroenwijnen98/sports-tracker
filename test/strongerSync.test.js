@@ -36,22 +36,28 @@ const recording = (id, more = {}) => ({
   averageHeartRate: 140, maximumHeartRate: 160, files: ['tcx'], sessionId: null, ...more,
 });
 
-const TCX = '<Lap><Calories>102</Calories></Lap><Lap><Calories>0</Calories></Lap>' +
-  '<Creator xsi:type="Device_t"><Name>Polar Pacer</Name></Creator>';
+/** A TCX whose elements all carry `prefix`, as some exporters write them. */
+const tcx = (prefix = '') => `<${prefix}TrainingCenterDatabase><${prefix}Activities><${prefix}Activity>` +
+  `<${prefix}Lap><${prefix}Calories>102</${prefix}Calories></${prefix}Lap>` +
+  `<${prefix}Lap><${prefix}Calories>0</${prefix}Calories></${prefix}Lap>` +
+  `<${prefix}Creator xsi:type="Device_t"><${prefix}Name>Polar Pacer</${prefix}Name></${prefix}Creator>` +
+  `</${prefix}Activity></${prefix}Activities></${prefix}TrainingCenterDatabase>`;
+const TCX = tcx();
 
 /**
- * A fake Stronger holding `recordings`. A path in `failing` throws.
+ * A fake Stronger holding `recordings`, each with the TCX `xml`. A path in
+ * `failing` throws.
  * @param {Recording[]} recordings
- * @param {{ failing?: string[], log?: string[] }} [options]
+ * @param {{ failing?: string[], log?: string[], xml?: string }} [options]
  * @returns {StrongerRequest}
  */
-function fakeStronger(recordings, { failing = [], log = [] } = {}) {
+function fakeStronger(recordings, { failing = [], log = [], xml = TCX } = {}) {
   return async (path) => {
     log.push(path);
     if (failing.includes(path)) throw new Error('Stronger answered 500');
     if (path === '/api/recordings') return Response.json(recordings);
     for (const { id, files } of recordings) {
-      if (path === `/api/recordings/${id}/tcx` && files.includes('tcx')) return new Response(TCX);
+      if (path === `/api/recordings/${id}/tcx` && files.includes('tcx')) return new Response(xml);
       if (path === `/api/recordings/${id}/gpx` && files.includes('gpx')) return new Response(`<gpx id="${id}"/>`);
     }
     throw new Error(`Stronger answered 404 to ${path}`);
@@ -79,6 +85,14 @@ test('a recording becomes an exercise as Polar hands it over, with its TCX and G
   }]);
   assert.equal(await cachedXml('tcx', '12'), TCX);
   assert.equal(await cachedXml('gpx', '12'), '<gpx id="12"/>');
+});
+
+test('a TCX whose elements carry a namespace prefix still gives the device and the calories', async () => {
+  await sync.syncFromStronger(fakeStronger([recording('13')], { xml: tcx('ns3:') }));
+
+  const [exercise] = await cached();
+  assert.equal(exercise.device, 'Polar Pacer');
+  assert.equal(exercise.calories, 102);
 });
 
 test('what the watch did not know is left out', async () => {

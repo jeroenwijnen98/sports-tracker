@@ -2,9 +2,9 @@ import { z } from 'zod';
 import type { Exercise } from '../../types/domain.ts';
 import { addExercises, list, readXml, verify, writeXml } from './exerciseArchive.ts';
 import type { XmlType } from './exerciseArchive.ts';
-import { extractTcxMetadata } from './importConverters.ts';
 import { recordingPath } from './strongerApi.ts';
 import type { StrongerRequest } from './strongerApi.ts';
+import { readTcxSummary } from '../../public/js/utils/tcxSummary.js';
 
 /** A recording as Stronger lists it (`GET /api/recordings`), only the fields read here. */
 const recordingSchema = z.object({
@@ -86,13 +86,15 @@ async function fetchXml(request: StrongerRequest, path: string, type: XmlType, i
 
 /**
  * A recording as the exercise Polar would have handed over. The device and the
- * calories are not in Stronger's list, so they are read from the TCX; the
+ * calories are not in Stronger's list, so they are read from the TCX through
+ * `readTcxSummary`, the one TCX summary reader, as an import reads them; the
  * device is what tells a phone's recording from a watch's.
  */
 function toExercise(recording: Recording, tcx: string | null): Exercise {
   const { averageHeartRate: average, maximumHeartRate: maximum } = recording;
-  const device = tcx?.match(/<Creator\b[^>]*>\s*<Name>([^<]+)<\/Name>/)?.[1];
-  const calories = tcx === null ? undefined : extractTcxMetadata(tcx).calories;
+  const summary = tcx === null ? null : readTcxSummary(tcx);
+  const device = summary?.device ?? undefined;
+  const calories = summary?.calories || undefined;
   return {
     id: polarId(recording.id),
     'start-time': recording.startedAt,

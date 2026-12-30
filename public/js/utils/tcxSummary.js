@@ -22,7 +22,9 @@ import { parseXml, child, descendants, text, number } from './xmlScan.js';
 /**
  * Read a TCX's summary: start, sport, totals over its laps, heart rate and the
  * recording device. Elements are found by local name, so any namespace prefix
- * reads the same. Pure, no DOM.
+ * reads the same. Pure, no DOM. The one TCX summary reader: sync takes a
+ * recording's device and calories from it, and the TCX import its whole
+ * exercise, so both give one answer for one file.
  *
  * @param {string} xml
  * @returns {TcxSummary}
