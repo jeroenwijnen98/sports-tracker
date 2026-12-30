@@ -121,6 +121,38 @@ test('extractTcxMetadata reads a TCX without heart rate', () => {
   assert.equal(meta.source, 'tcx-import');
 });
 
+test('extractTcxMetadata reads a prefixed TCX the same, device included', () => {
+  /** @param {string} p */
+  const xml = (p) => `<${p}TrainingCenterDatabase><${p}Activities><${p}Activity Sport="Running">
+    <${p}Id>2000-01-02T09:00:00.000Z</${p}Id>
+    <${p}Lap><${p}TotalTimeSeconds>1800</${p}TotalTimeSeconds><${p}DistanceMeters>5000</${p}DistanceMeters>
+    <${p}Calories>200</${p}Calories>
+    <${p}AverageHeartRateBpm><${p}Value>149.6</${p}Value></${p}AverageHeartRateBpm>
+    <${p}MaximumHeartRateBpm><${p}Value>170</${p}Value></${p}MaximumHeartRateBpm></${p}Lap>
+    <${p}Lap><${p}TotalTimeSeconds>60</${p}TotalTimeSeconds><${p}DistanceMeters>200</${p}DistanceMeters>
+    <${p}Calories>10</${p}Calories></${p}Lap>
+    <${p}Creator><${p}Name>Polar Pacer</${p}Name></${p}Creator>
+    </${p}Activity></${p}Activities></${p}TrainingCenterDatabase>`;
+
+  const plain = extractTcxMetadata(xml(''));
+  assert.deepEqual(plain, {
+    id: plain.id,
+    'start-time': '2000-01-02T09:00:00.000Z',
+    'detailed-sport-info': 'RUNNING',
+    duration: 'PT0H31M0S',
+    distance: 5200,
+    calories: 210,
+    'heart-rate': { average: 150, maximum: 170 },
+    device: 'Polar Pacer',
+    source: 'tcx-import',
+  });
+  assert.deepEqual(extractTcxMetadata(xml('ns3:')), plain);
+});
+
+test('extractTcxMetadata leaves the device out when the TCX names none', () => {
+  assert.equal('device' in extractTcxMetadata(polarJsonToTcx(session())), false);
+});
+
 test('parsePTSeconds reads Polar export durations', () => {
   assert.equal(parsePTSeconds('PT1200S'), 1200);
   assert.equal(parsePTSeconds('PT61.5S'), 61.5);

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { polarJsonToTcx } from '../src/services/importConverters.ts';
+import { ingest } from '../public/js/intake.js';
 
 /** @typedef {import('../types/domain.ts').Exercise} Exercise */
 /** @typedef {import('../types/domain.ts').HeartRateSensor} HeartRateSensor */
@@ -74,6 +75,34 @@ test('a TCX is imported with the heart rate sensor classified from it', async ()
   assert.deepEqual(result.exercise.hrSensor, STRAP);
   assert.deepEqual(log, [`save ${result.exercise.id}`, `write tcx ${result.exercise.id}`]);
   assert.equal(store.tcx.get(result.exercise.id), xml);
+});
+
+/** The synthetic session's TCX as the watch wrote it, naming itself in `<Creator>`. */
+const watchTcx = () => polarJsonToTcx(SESSION)
+  .replace('</Activity>', '<Creator xsi:type="Device_t"><Name>Polar Pacer</Name></Creator></Activity>');
+
+test('a TCX import carries the device its TCX names', async () => {
+  const store = memoryStore({ log: [] });
+  const result = await service.importExercise({ kind: 'tcx', xml: watchTcx() }, store);
+  assert.equal(result.exercise.device, 'Polar Pacer');
+  assert.equal(store.exercises.get(result.exercise.id)?.device, 'Polar Pacer');
+});
+
+test('an imported watch TCX marks the stored Polar Beat recording of the same run as overlap through intake', async () => {
+  const { exercise } = await service.importExercise({ kind: 'tcx', xml: watchTcx() }, memoryStore({ log: [] }));
+  /** @type {Exercise} */
+  const beat = {
+    id: '123',
+    'start-time': '2000-01-01T08:01:00.000',
+    duration: 'PT20M',
+    distance: 4000,
+    'detailed-sport-info': 'RUNNING',
+    device: 'Polar Beat',
+  };
+  const { toSave, updatedExisting, counts } = ingest([exercise], { existing: [beat], shoes: [] });
+  assert.deepEqual(toSave.map((e) => e.id), [exercise.id]);
+  assert.deepEqual(updatedExisting, [{ ...beat, overlap: true }]);
+  assert.equal(counts.overlaps, 1);
 });
 
 test('a JSON session is imported with its converted TCX', async () => {

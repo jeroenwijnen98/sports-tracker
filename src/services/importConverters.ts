@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { Exercise } from '../../types/domain.ts';
 import { RUNNING_SPORTS } from '../../public/js/utils/sports.js';
+import { readTcxSummary } from '../../public/js/utils/tcxSummary.js';
 
 /** One sample of a Polar data export series. */
 interface ExportSample {
@@ -226,51 +227,32 @@ export function parsePTSeconds(pt: string): number {
   return m ? parseFloat(m[1]) : 0;
 }
 
+/**
+ * The exercise for an uploaded TCX: its summary as `readTcxSummary` reads it,
+ * plus what only the import decides (the `import-…` id from the start, the
+ * source and the running sport its TCX sport maps to).
+ */
 export function extractTcxMetadata(xml: string): TcxImportExercise {
-  const startTime = xml.match(/<Id>([^<]+)<\/Id>/)?.[1] || null;
-
-  const sportAttr = xml.match(/<Activity Sport="([^"]+)"/)?.[1] || 'Running';
-  const sport = TCX_SPORT_MAP[sportAttr] || 'RUNNING';
-
-  // Extract per-lap blocks, then sum their totals
-  const laps = [...xml.matchAll(/<Lap[\s\S]*?<\/Lap>/g)];
-  let totalSeconds = 0;
-  let totalDistance = 0;
-  let totalCalories = 0;
-
-  for (const [lapXml] of laps) {
-    const time = lapXml.match(/<TotalTimeSeconds>([^<]+)<\/TotalTimeSeconds>/);
-    const dist = lapXml.match(/<DistanceMeters>([^<]+)<\/DistanceMeters>/);
-    const cal = lapXml.match(/<Calories>([^<]+)<\/Calories>/);
-    if (time) totalSeconds += parseFloat(time[1]);
-    if (dist) totalDistance += parseFloat(dist[1]);
-    if (cal) totalCalories += parseInt(cal[1], 10);
-  }
+  const summary = readTcxSummary(xml);
+  const totalSeconds = summary.duration ?? 0;
 
   // Duration as ISO 8601
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = Math.round(totalSeconds % 60);
-  const duration = `PT${hours}H${minutes}M${seconds}S`;
 
-  // Heart rate
-  const avgHrs = [...xml.matchAll(/<AverageHeartRateBpm>\s*<Value>(\d+)<\/Value>/g)];
-  const maxHrs = [...xml.matchAll(/<MaximumHeartRateBpm>\s*<Value>(\d+)<\/Value>/g)];
-  const avgHr = avgHrs.length > 0
-    ? Math.round(avgHrs.reduce((s, m) => s + parseInt(m[1], 10), 0) / avgHrs.length)
-    : undefined;
-  const maxHr = maxHrs.length > 0
-    ? Math.max(...maxHrs.map((m) => parseInt(m[1], 10)))
-    : undefined;
+  const average = summary.heartRate.average === null ? undefined : Math.round(summary.heartRate.average);
+  const maximum = summary.heartRate.maximum ?? undefined;
 
   return {
-    id: importId(startTime || xml.slice(0, 500)),
-    'start-time': startTime,
-    'detailed-sport-info': sport,
-    duration,
-    distance: Math.round(totalDistance),
-    calories: totalCalories || undefined,
-    'heart-rate': avgHr || maxHr ? { average: avgHr, maximum: maxHr } : undefined,
+    id: importId(summary.start || xml.slice(0, 500)),
+    'start-time': summary.start,
+    'detailed-sport-info': TCX_SPORT_MAP[summary.sport || 'Running'] || 'RUNNING',
+    duration: `PT${hours}H${minutes}M${seconds}S`,
+    distance: Math.round(summary.distance ?? 0),
+    calories: summary.calories || undefined,
+    'heart-rate': average || maximum ? { average, maximum } : undefined,
+    ...(summary.device === null ? {} : { device: summary.device }),
     source: 'tcx-import',
   };
 }
